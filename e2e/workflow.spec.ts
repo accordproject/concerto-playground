@@ -10,6 +10,16 @@ async function prependEditorComment(page: Page, text: string) {
   }, text);
 }
 
+async function readEditorCto(page: Page): Promise<string> {
+  await expect(page.locator('.monaco-editor').first())
+    .toBeVisible({ timeout: 10000 });
+
+  return page.evaluate(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (window as any).monaco.editor.getEditors()[0].getValue();
+  });
+}
+
 test.describe('CTO Panel Toggle', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
@@ -237,5 +247,59 @@ test.describe('Multi-Namespace Management', () => {
     await expect(page.locator('button[title="Add namespace"]')).toBeVisible({ timeout: 5000 });
     // The Concerto Schema panel remains visible
     await expect(page.getByText('Concerto Schema')).toBeVisible();
+  });
+});
+
+
+test.describe('Graph identifier validation', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Concerto Schema'))
+      .toBeVisible({ timeout: 15000 });
+  });
+
+  test('rejects invalid declaration names without modifying CTO', async ({ page }) => {
+    const originalCto = await readEditorCto(page);
+
+    await page.getByText('+ Add', { exact: true }).click();
+
+    await page.getByPlaceholder('Name (e.g. MyContract)')
+      .fill('My Contract');
+
+    await page.getByRole('button', {
+      name: 'Add',
+      exact: true,
+    }).click();
+
+    await expect(page.getByRole('alert').filter({
+      hasText: /spaces/i,
+    })).toBeVisible();
+
+    expect(await readEditorCto(page)).toBe(originalCto);
+  });
+
+  test('rejects invalid property names without modifying CTO', async ({ page }) => {
+    const originalCto = await readEditorCto(page);
+
+    const partyNode = page.getByTestId('rf__node-Party');
+
+    await partyNode.getByRole('button', {
+      name: '+ Add Property',
+      exact: true,
+  }).click();
+
+    await page.getByPlaceholder('Property name')
+      .fill('my prop');
+
+    await page.getByRole('button', {
+      name: 'Add',
+      exact: true,
+    }).click();
+
+    await expect(page.getByRole('alert').filter({
+      hasText: /spaces/i,
+    })).toBeVisible();
+
+    expect(await readEditorCto(page)).toBe(originalCto);
   });
 });

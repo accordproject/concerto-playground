@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { GraphToolbar } from '../../components/graph/GraphToolbar';
+import { DIALOG_STRINGS } from '../../components/graph/strings';
 
 function renderToolbar(overrides: Partial<React.ComponentProps<typeof GraphToolbar>> = {}) {
   const props: React.ComponentProps<typeof GraphToolbar> = {
@@ -69,5 +70,149 @@ describe('GraphToolbar dialog escape handling', () => {
 
     fireEvent.click(screen.getByText(/CTO/));
     expect(onToggleText).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('GraphToolbar property identifier validation', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it.each(['my prop', '', '   ', '123name', 'my-name'])(
+    'rejects invalid property name "%s"',
+    (name) => {
+      const onAddProperty = vi.fn();
+
+      renderToolbar({
+        activeDialog: {
+          type: 'property',
+          declName: 'Party',
+        },
+        onAddProperty,
+      });
+
+      const nameInput = screen.getByPlaceholderText(
+        DIALOG_STRINGS.propertyNamePlaceholder
+      );
+
+      fireEvent.change(nameInput, {
+        target: { value: name },
+      });
+
+      fireEvent.click(screen.getByText('Add', { exact: true }));
+
+      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(onAddProperty).not.toHaveBeenCalled();
+      expect(screen.getByPlaceholderText(
+        DIALOG_STRINGS.propertyNamePlaceholder
+      )).toBeTruthy();
+    }
+  );
+
+  it('accepts a valid property name after correcting invalid input', () => {
+    const onAddProperty = vi.fn();
+
+    renderToolbar({
+      activeDialog: {
+        type: 'property',
+        declName: 'Party',
+      },
+      onAddProperty,
+    });
+
+    const nameInput = screen.getByPlaceholderText(
+      DIALOG_STRINGS.propertyNamePlaceholder
+    );
+
+    fireEvent.change(nameInput, {
+      target: { value: 'my prop' },
+    });
+
+    fireEvent.keyDown(nameInput, { key: 'Enter' });
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(onAddProperty).not.toHaveBeenCalled();
+
+    fireEvent.change(nameInput, {
+      target: { value: 'myProp' },
+    });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.keyDown(nameInput, { key: 'Enter' });
+
+    expect(onAddProperty).toHaveBeenCalledTimes(1);
+    expect(onAddProperty).toHaveBeenCalledWith(
+      'Party', 'myProp', 'String', false, false, false
+    );
+  });
+});
+
+describe('GraphToolbar declaration identifier validation', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it.each(['My Contract', '', '   ', '123Contract', 'My-Contract'])(
+    'rejects invalid declaration name "%s"',
+    (name) => {
+      const onAddDeclaration = vi.fn();
+
+      renderToolbar({ onAddDeclaration });
+
+      fireEvent.click(screen.getByText('+ Add'));
+
+      const nameInput = screen.getByPlaceholderText(
+        DIALOG_STRINGS.declarationNamePlaceholder
+      );
+
+      fireEvent.change(nameInput, {
+        target: { value: name },
+      });
+
+      fireEvent.click(screen.getByText('Add', { exact: true }));
+
+      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(onAddDeclaration).not.toHaveBeenCalled();
+      expect(screen.getByText('Add Declaration')).toBeTruthy();
+    }
+  );
+
+  it('accepts a valid declaration name after correcting invalid input', () => {
+    const onAddDeclaration = vi.fn();
+
+    renderToolbar({ onAddDeclaration });
+
+    fireEvent.click(screen.getByText('+ Add'));
+
+    const nameInput = screen.getByPlaceholderText(
+      DIALOG_STRINGS.declarationNamePlaceholder
+    );
+
+    fireEvent.change(nameInput, {
+      target: { value: 'My Contract' },
+    });
+
+    fireEvent.keyDown(nameInput, { key: 'Enter' });
+
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(onAddDeclaration).not.toHaveBeenCalled();
+
+    fireEvent.change(nameInput, {
+      target: { value: 'MyContract' },
+    });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.keyDown(nameInput, { key: 'Enter' });
+
+    expect(onAddDeclaration).toHaveBeenCalledTimes(1);
+    expect(onAddDeclaration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'MyContract',
+        type: 'concept',
+      })
+    );
   });
 });

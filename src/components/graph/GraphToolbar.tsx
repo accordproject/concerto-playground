@@ -4,6 +4,7 @@ import { DECLARATION_TYPES, ALL_TYPES, getAvailableTypes, getExtendsCandidates, 
 import { TOOLBAR_STRINGS, DIALOG_STRINGS, SHORTCUT_STRINGS } from './strings';
 import { useKeyboardShortcuts, formatShortcut } from '../../hooks/useKeyboardShortcuts';
 import { SHORTCUT_COMBOS } from '../../utils/shortcutCombos';
+import { identifierError } from '../form/validation';
 
 // Tooltip texts carry the live keybinding, formatted for the platform.
 const searchKbdHint = formatShortcut(SHORTCUT_COMBOS.searchNodes);
@@ -140,17 +141,27 @@ function AddDeclarationDialog({ declarations, onAdd, onClose }: {
   const [type, setType] = useState<Declaration['type']>('concept');
   const [mapKeyType, setMapKeyType] = useState('String');
   const [mapValueType, setMapValueType] = useState('String');
+  
 
   const allTypeOptions = getAvailableTypes(declarations);
   const mapKeyOptions = getMapKeyTypes(declarations);
   const mapValueOptions = getMapValueTypes(declarations);
 
   const [scalarExtends, setScalarExtends] = useState('String');
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = () => {
-    if (!name.trim()) return;
+   const trimmedName = name.trim();
+   const validationError = identifierError(trimmedName);
+
+   if (validationError) {
+     setError(validationError);
+     return;
+   }
+   setError(null);
+
     const decl: Declaration = {
-      name: name.trim(), type, isAbstract: false,
+      name: trimmedName, type, isAbstract: false,
       properties: [], enumValues: [],
       identified: 'none', decorators: [],
     };
@@ -171,10 +182,14 @@ function AddDeclarationDialog({ declarations, onAdd, onClose }: {
         <select value={type} onChange={(e) => setType(e.target.value as Declaration['type'])} style={inputStyle}>
           {DECLARATION_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <input value={name} onChange={(e) => setName(e.target.value)}
-          placeholder={DIALOG_STRINGS.declarationNamePlaceholder} style={inputStyle} autoFocus
+        <input value={name} onChange={(e) => {
+          setName(e.target.value)
+          setError(null);
+        }}
+          aria-invalid={error !== null} placeholder={DIALOG_STRINGS.declarationNamePlaceholder} style={inputStyle} autoFocus
           onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
         />
+        {error && <div role="alert" style={{ color: '#fc8181', fontSize: 12 }}>{error}</div>}
         {type === 'scalar' && (
           <>
             <label style={fieldLabel}>{DIALOG_STRINGS.extendsPrimitiveLabel}</label>
@@ -217,10 +232,20 @@ function AddPropertyDialog({ declName, declarations, onAdd, onClose }: {
   const [isRelationship, setIsRelationship] = useState(false);
 
   const availableTypes = getAvailableTypes(declarations, declName);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = () => {
-    if (!name.trim()) return;
-    onAdd(name.trim(), type, isOptional, isArray, isRelationship);
+    const trimmedName = name.trim();
+    const validationError = identifierError(trimmedName);
+
+    if(validationError){
+      setError(validationError);
+      return;
+
+    }
+
+    setError(null);
+    onAdd(trimmedName, type, isOptional, isArray, isRelationship);
   };
 
   return (
@@ -230,10 +255,15 @@ function AddPropertyDialog({ declName, declarations, onAdd, onClose }: {
         <select value={type} onChange={(e) => setType(e.target.value)} style={inputStyle}>
           {availableTypes.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <input value={name} onChange={(e) => setName(e.target.value)}
-          placeholder={DIALOG_STRINGS.propertyNamePlaceholder} style={inputStyle} autoFocus
+        <input value={name} onChange={(e) => {
+          setName(e.target.value);
+          setError(null);
+        }}
+          aria-invalid={error !== null} placeholder={DIALOG_STRINGS.propertyNamePlaceholder} style={inputStyle} autoFocus
           onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
         />
+        {error && <div role="alert" style={{ color: '#fc8181', fontSize: 12 }}>{error}</div>}
+
         <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
           <label style={checkboxLabel}>
             <input type="checkbox" checked={isOptional} onChange={(e) => setIsOptional(e.target.checked)} /> {DIALOG_STRINGS.optionalLabel}
