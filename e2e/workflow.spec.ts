@@ -281,12 +281,12 @@ test.describe('Graph identifier validation', () => {
   test('rejects invalid property names without modifying CTO', async ({ page }) => {
     const originalCto = await readEditorCto(page);
 
-   const partyNode = page.getByTestId('rf__node-Party');
+    const partyNode = page.getByTestId('rf__node-Party');
 
     await partyNode.getByRole('button', {
-  name: '+ Add Property',
-  exact: true,
-}).click();
+      name: '+ Add Property',
+      exact: true,
+  }).click();
 
     await page.getByPlaceholder('Property name')
       .fill('my prop');

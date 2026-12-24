@@ -186,7 +186,7 @@ function AddDeclarationDialog({ declarations, onAdd, onClose }: {
           setName(e.target.value)
           setError(null);
         }}
-          placeholder={DIALOG_STRINGS.declarationNamePlaceholder} style={inputStyle} autoFocus
+          aria-invalid={error !== null} placeholder={DIALOG_STRINGS.declarationNamePlaceholder} style={inputStyle} autoFocus
           onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
         />
         {error && <div role="alert" style={{ color: '#fc8181', fontSize: 12 }}>{error}</div>}
@@ -259,7 +259,7 @@ function AddPropertyDialog({ declName, declarations, onAdd, onClose }: {
           setName(e.target.value);
           setError(null);
         }}
-          placeholder={DIALOG_STRINGS.propertyNamePlaceholder} style={inputStyle} autoFocus
+          aria-invalid={error !== null} placeholder={DIALOG_STRINGS.propertyNamePlaceholder} style={inputStyle} autoFocus
           onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
         />
         {error && <div role="alert" style={{ color: '#fc8181', fontSize: 12 }}>{error}</div>}
