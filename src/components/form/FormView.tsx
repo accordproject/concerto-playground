@@ -160,6 +160,7 @@ export function FormView({ models, onModelChange, onAddNamespace, onRemoveNamesp
         <PropertySheet
           selection={selection}
           models={parsedModels}
+          openNamespaces={Object.keys(models)}
           onModelChange={guardedModelChange}
           onRemoveNamespace={onRemoveNamespace}
         />

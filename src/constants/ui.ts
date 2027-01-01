@@ -160,4 +160,5 @@ export const VALIDATION_STRINGS = {
   namespaceRequired: 'Namespace is required.',
   namespaceFormat:
     'Namespaces must be dot-separated words with no spaces, plus an optional version, e.g. "org.example@1.0.0".',
+  namespaceOpen: (ns: string) => `"${ns}" is already open. Choose another name.`,
 } as const;
