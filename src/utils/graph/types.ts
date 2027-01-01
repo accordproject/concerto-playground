@@ -3,6 +3,7 @@ export interface PropertyValidator {
   regex?: string;
   range?: string;      // e.g. "[1,100]"
   length?: string;     // e.g. "[1,100]"
+  size?: string;       // number of array items, e.g. "[1,100]"
 }
 
 export interface Property {
@@ -14,11 +15,16 @@ export interface Property {
   isArray: boolean;
   isRelationship: boolean;
   validators: PropertyValidator;
+  decorators?: Decorator[];
 }
 
 export interface MapDeclaration {
   keyType: string;
   valueType: string;
+  /** True when the value is a relationship (`--> Car`) instead of a field. */
+  isRelationship?: boolean;
+  keyDecorators?: Decorator[];
+  valueDecorators?: Decorator[];
 }
 
 export interface Decorator {
@@ -37,6 +43,8 @@ export interface Declaration {
   superTypeNamespace?: string;
   properties: Property[];
   enumValues: string[];
+  /** Decorators of the enum values that have any, keyed by value. */
+  enumValueDecorators?: Map<string, Decorator[]>;
   mapDeclaration?: MapDeclaration;
   // Scalar
   scalarExtends?: string;  // e.g. "String"
@@ -51,10 +59,16 @@ export interface Declaration {
 export interface ImportStatement {
   namespace: string;
   types: string[];
+  /** Local names of the types imported with `as`. */
+  aliases?: Array<{ name: string; aliasedName: string }>;
   uri?: string;
 }
 
 export interface ConcertoModel {
+  /** Version range of a `concerto version` statement. */
+  concertoVersion?: string;
+  /** Decorators on the namespace. */
+  decorators?: Decorator[];
   namespace: string;
   imports: ImportStatement[];
   declarations: Declaration[];

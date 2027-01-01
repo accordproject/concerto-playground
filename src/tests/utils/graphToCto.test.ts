@@ -334,6 +334,77 @@ concept Child extends Base {
 }`,
     ],
     [
+      "decorators on properties and enum values",
+      `namespace org.test@1.0.0
+enum Status {
+  @Term("In progress")
+  o OPEN
+  o CLOSED
+}
+concept Person {
+  @Term("Full name")
+  @Pii
+  o String name
+  @Term("Manager")
+  --> Person manager optional
+}`,
+    ],
+    [
+      "decorators on a map's key and value",
+      `namespace org.test@1.0.0
+map Dictionary {
+  @Term("Word")
+  o String
+  @Term("Meaning")
+  o String
+}`,
+    ],
+    [
+      "a concerto version and decorators on the namespace",
+      `concerto version "^5.0.0"
+@Owner("legal")
+namespace org.test@1.0.0
+concept Empty {
+}`,
+    ],
+    [
+      "array type references in decorators",
+      `namespace org.test@1.0.0
+@Lists(Person[])
+concept Person {
+}`,
+    ],
+    [
+      "array size bounds",
+      `namespace org.test@1.0.0
+concept Bounds {
+  o String[] both size=[1,5]
+  o Integer[] atLeast size=[2,]
+  o Bounds[] atMost size=[,3]
+}`,
+    ],
+    [
+      "map values that are relationships",
+      `namespace org.test@1.0.0
+asset Car identified by vin {
+  o String vin
+}
+map Garage {
+  o String
+  --> Car
+}`,
+    ],
+    [
+      "import aliases",
+      `namespace org.test@1.0.0
+import org.base@1.0.0.{Thing as BaseThing}
+import org.multi@1.0.0.{Alpha,Beta as B}
+concept Holder {
+  o BaseThing thing
+  o B beta
+}`,
+    ],
+    [
       "declarations with no properties",
       `namespace org.test@1.0.0
 concept Empty {
@@ -460,6 +531,17 @@ describe("declarationsToCto from directly constructed models", () => {
     expect(output).toContain("--> Ref link");
     expect(parseCto(output).declarations[0].superType).toBe("Base");
   });
+  it("drops the size of a property that is no longer an array", () => {
+    const output = declarationsToCto(model({
+      declarations: [declaration({
+        name: "Person",
+        type: "concept",
+        properties: [property({ name: "tag", type: "String", validators: { size: "[1,5]" } })],
+      })],
+    }));
+    expect(output).toContain("o String tag\n");
+  });
+
   it("ignores malformed validators while keeping the property shape stable", () => {
     const output = declarationsToCto(
       model({

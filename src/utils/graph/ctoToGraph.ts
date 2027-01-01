@@ -55,7 +55,13 @@ export function parseCto(cto: string): ConcertoModel {
   const imports = parseImports(ast.imports || []);
   const declarations = parseDeclarations(ast.declarations || []);
 
-  return { namespace, imports, declarations };
+  return {
+    ...(ast.concertoVersion && { concertoVersion: ast.concertoVersion }),
+    ...(ast.decorators && { decorators: parseDecorators(ast.decorators) }),
+    namespace,
+    imports,
+    declarations,
+  };
 }
 
 /**
@@ -145,7 +151,8 @@ function parseImports(astImports: any[]): ImportStatement[] {
       return { namespace: imp.namespace, types: ['*'], uri: imp.uri };
     }
     if ($class === `${META}.ImportTypes`) {
-      return { namespace: imp.namespace, types: imp.types || [], uri: imp.uri };
+      const aliases = imp.aliasedTypes?.map((a: any) => ({ name: a.name, aliasedName: a.aliasedName }));
+      return { namespace: imp.namespace, types: imp.types || [], aliases, uri: imp.uri };
     }
     return { namespace: imp.namespace, types: [imp.name], uri: imp.uri };
   });
@@ -205,16 +212,23 @@ function parseDeclarations(astDecls: any[]): Declaration[] {
     if ($class === `${META}.MapDeclaration`) {
       const keyType = extractMapType(decl.key);
       const valueType = extractMapType(decl.value);
+      const isRelationship = decl.value.$class === `${META}.RelationshipMapValueType`;
       return {
         name: decl.name,
         type: 'map' as const,
         isAbstract: false,
         properties: [
           { name: '_key', type: keyType, isOptional: false, isArray: false, isRelationship: false, validators: {} },
-          { name: MAP_VALUE_PROP, type: valueType, isOptional: false, isArray: false, isRelationship: false, validators: {} },
+          { name: MAP_VALUE_PROP, type: valueType, isOptional: false, isArray: false, isRelationship, validators: {} },
         ],
         enumValues: [],
-        mapDeclaration: { keyType, valueType },
+        mapDeclaration: {
+          keyType,
+          valueType,
+          ...(isRelationship && { isRelationship }),
+          ...(decl.key.decorators && { keyDecorators: parseDecorators(decl.key.decorators) }),
+          ...(decl.value.decorators && { valueDecorators: parseDecorators(decl.value.decorators) }),
+        },
         identified: 'none' as IdentifiedKind,
         decorators,
       };
@@ -227,6 +241,11 @@ function parseDeclarations(astDecls: any[]): Declaration[] {
         isAbstract: false,
         properties: [],
         enumValues: (decl.properties || []).map((p: any) => p.name),
+        enumValueDecorators: new Map(
+          (decl.properties || [])
+            .filter((p: any) => p.decorators?.length)
+            .map((p: any) => [p.name, parseDecorators(p.decorators)]),
+        ),
         identified: 'none' as IdentifiedKind,
         decorators,
       };
@@ -297,6 +316,10 @@ function parseProperty(p: any): Property {
     validators.length = `[${p.lengthValidator.minLength ?? ''},${p.lengthValidator.maxLength ?? ''}]`;
   }
 
+  if (p.sizeValidator) {
+    validators.size = `[${p.sizeValidator.minSize ?? ''},${p.sizeValidator.maxSize ?? ''}]`;
+  }
+
   return {
     name: p.name,
     type,
@@ -305,6 +328,7 @@ function parseProperty(p: any): Property {
     isArray: !!p.isArray,
     isRelationship,
     validators,
+    ...(p.decorators && { decorators: parseDecorators(p.decorators) }),
   };
 }
 
@@ -313,7 +337,7 @@ function parseDecorators(astDecorators: any[]): Decorator[] {
     name: d.name,
     args: (d.arguments || []).map((a: any) => {
       if (a.$class === `${META}.DecoratorString`) return `"${a.value}"`;
-      if (a.$class === `${META}.DecoratorTypeReference`) return a.type?.name || '';
+      if (a.$class === `${META}.DecoratorTypeReference`) return `${a.type?.name || ''}${a.isArray ? '[]' : ''}`;
       return String(a.value);
     }),
   }));
