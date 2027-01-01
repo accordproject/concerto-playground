@@ -7,7 +7,7 @@ import { declarationsToCto } from '../../utils/graph/graphToCto';
 import type { FormSel } from './FormView';
 import { identifierError, namespaceError } from './validation';
 import { COLOR } from './theme';
-import { FORM_STRINGS } from '../../constants/ui';
+import { FORM_STRINGS, VALIDATION_STRINGS } from '../../constants/ui';
 
 const cardStyle: React.CSSProperties = {
   background: COLOR.panel,
@@ -174,25 +174,27 @@ function Placeholder() {
 function NamespaceForm({
   ns,
   model,
+  openNamespaces,
   onModelChange,
   onRemoveNamespace,
 }: {
   ns: string;
   model: ConcertoModel;
+  openNamespaces: string[];
   onModelChange: (ns: string, newCto: string) => void;
   onRemoveNamespace: (ns: string) => void;
 }) {
-  const name = useValidatedName(ns, namespaceError);
+  const name = useValidatedName(ns, (v) =>
+    namespaceError(v) ?? (v !== ns && openNamespaces.includes(v) ? VALIDATION_STRINGS.namespaceOpen(v) : null));
 
   function handleSave() {
     const trimmed = name.check();
     if (trimmed === null || trimmed === ns) return;
     // Build new model with new namespace and regenerate CTO
     const newModel: ConcertoModel = { ...model, namespace: trimmed };
-    const newCto = declarationsToCto(newModel);
-    // Delete old ns, add new
-    onModelChange(ns, '');
-    onModelChange(trimmed, newCto);
+    // One change under the old name: the workspace reducer moves the model to
+    // its new name, and never onto a name that another open model has.
+    onModelChange(ns, declarationsToCto(newModel));
   }
 
   return (
@@ -521,11 +523,13 @@ function EnumValueForm({
 interface PropertySheetProps {
   selection: FormSel;
   models: Record<string, ConcertoModel>;
+  /** Every open namespace, including those whose CTO does not parse. */
+  openNamespaces: string[];
   onModelChange: (ns: string, newCto: string) => void;
   onRemoveNamespace: (ns: string) => void;
 }
 
-export function PropertySheet({ selection, models, onModelChange, onRemoveNamespace }: PropertySheetProps) {
+export function PropertySheet({ selection, models, openNamespaces, onModelChange, onRemoveNamespace }: PropertySheetProps) {
   const containerStyle: React.CSSProperties = {
     flex: 1,
     overflowY: 'auto',
@@ -548,7 +552,7 @@ export function PropertySheet({ selection, models, onModelChange, onRemoveNamesp
     return (
       <div style={containerStyle}>
         <div style={{ fontSize: 13, color: COLOR.muted, marginBottom: 12 }}>{FORM_STRINGS.sectionNamespace}</div>
-        <NamespaceForm key={ns} ns={ns} model={model} onModelChange={onModelChange} onRemoveNamespace={onRemoveNamespace} />
+        <NamespaceForm key={ns} ns={ns} model={model} openNamespaces={openNamespaces} onModelChange={onModelChange} onRemoveNamespace={onRemoveNamespace} />
       </div>
     );
   }
