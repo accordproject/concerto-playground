@@ -104,7 +104,7 @@ sequenceDiagram
     Note over WS: The same loop runs in reverse for typing in the editor:<br/>text change -> parseCto -> new graph/form projections
 ```
 
-Because both directions go through the same `Declaration[]` shape and the official Concerto parser/printer, a change is either representable and round-trips cleanly, or it is rejected with a real Concerto error (the form view refuses to save CTO that no longer parses).
+Because both directions go through the same `Declaration[]` shape and the official Concerto parser/printer, a change is either representable and round-trips cleanly, or it is rejected with a real Concerto error (the form view refuses to save CTO that no longer parses). Comments are the exception: the AST does not carry them, so a structural edit drops them.
 
 ## Supporting flows
 

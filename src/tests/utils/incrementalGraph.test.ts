@@ -52,6 +52,16 @@ describe("declarationsToGraph incremental updates", () => {
     expect(second.nodes.find((n) => n.id === "Person")).toBe(first.nodes.find((n) => n.id === "Person"));
   });
 
+  it("renews the object when only a property's decorators or array size change", () => {
+    const first = declarationsToGraph(model());
+    for (const change of [{ decorators: [{ name: "Term", args: ['"Home"'] }] }, { validators: { size: "[1,2]" } }]) {
+      const changed = model();
+      Object.assign(changed[0].properties[0], change);
+      const second = declarationsToGraph(changed, {}, first);
+      expect(second.nodes.find((n) => n.id === "Person")).not.toBe(first.nodes.find((n) => n.id === "Person"));
+    }
+  });
+
   it("adds a new declaration without moving any existing node", () => {
     const first = declarationsToGraph(model());
     const grown = [...model(), decl("Company")];

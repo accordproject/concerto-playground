@@ -26,7 +26,8 @@ function validatorsEqual(a: PropertyValidator | undefined, b: PropertyValidator 
     a.default === b.default &&
     a.regex === b.regex &&
     a.range === b.range &&
-    a.length === b.length
+    a.length === b.length &&
+    a.size === b.size
   );
 }
 
@@ -38,12 +39,16 @@ function propertyEqual(a: Property, b: Property): boolean {
     a.isOptional === b.isOptional &&
     a.isArray === b.isArray &&
     a.isRelationship === b.isRelationship &&
-    validatorsEqual(a.validators, b.validators)
+    validatorsEqual(a.validators, b.validators) &&
+    decoratorsEqual(a.decorators, b.decorators)
   );
 }
 
-function decoratorEqual(a: Decorator, b: Decorator): boolean {
-  return a.name === b.name && stringArrayEqual(a.args, b.args);
+function decoratorsEqual(a: Decorator[] = [], b: Decorator[] = []): boolean {
+  return (
+    a.length === b.length &&
+    a.every((decorator, i) => decorator.name === b[i].name && stringArrayEqual(decorator.args, b[i].args))
+  );
 }
 
 /** Whether two declarations have identical content (order-sensitive on lists). */
@@ -67,18 +72,18 @@ export function declarationEqual(a: Declaration, b: Declaration): boolean {
     a.mapDeclaration &&
     b.mapDeclaration &&
     (a.mapDeclaration.keyType !== b.mapDeclaration.keyType ||
-      a.mapDeclaration.valueType !== b.mapDeclaration.valueType)
+      a.mapDeclaration.valueType !== b.mapDeclaration.valueType ||
+      !a.mapDeclaration.isRelationship !== !b.mapDeclaration.isRelationship ||
+      !decoratorsEqual(a.mapDeclaration.keyDecorators, b.mapDeclaration.keyDecorators) ||
+      !decoratorsEqual(a.mapDeclaration.valueDecorators, b.mapDeclaration.valueDecorators))
   ) {
     return false;
   }
   if (!stringArrayEqual(a.enumValues, b.enumValues)) return false;
+  if (!a.enumValues.every((v) => decoratorsEqual(a.enumValueDecorators?.get(v), b.enumValueDecorators?.get(v)))) return false;
   if (a.properties.length !== b.properties.length) return false;
   for (let i = 0; i < a.properties.length; i++) {
     if (!propertyEqual(a.properties[i], b.properties[i])) return false;
   }
-  if (a.decorators.length !== b.decorators.length) return false;
-  for (let i = 0; i < a.decorators.length; i++) {
-    if (!decoratorEqual(a.decorators[i], b.decorators[i])) return false;
-  }
-  return true;
+  return decoratorsEqual(a.decorators, b.decorators);
 }

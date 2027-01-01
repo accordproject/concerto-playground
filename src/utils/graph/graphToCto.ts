@@ -1,4 +1,4 @@
-import type { ConcertoModel, Declaration, Property, PropertyValidator, Decorator } from './types';
+import type { ConcertoModel, Declaration, ImportStatement, Property, PropertyValidator, Decorator } from './types';
 
 import { Printer as PrinterModule } from '@accordproject/concerto-cto';
 const META = 'concerto.metamodel@1.0.0';
@@ -10,24 +10,26 @@ export function declarationsToCto(model: ConcertoModel): string {
 
 function modelToMetamodel(model: ConcertoModel): any {
   return {
+    concertoVersion: model.concertoVersion,
+    ...decoratorsToAst(model.decorators),
     namespace: model.namespace,
     imports: model.imports.map(importToAst),
     declarations: model.declarations.map(declarationToAst),
   };
 }
 
-function importToAst(imp: { namespace: string; types: string[]; uri?: string }): any {
+function importToAst(imp: ImportStatement): any {
   if (imp.types.length === 1 && imp.types[0] === '*') {
     return imp.uri
       ? { $class: `${META}.ImportAllFrom`, namespace: imp.namespace, uri: imp.uri }
       : { $class: `${META}.ImportAll`, namespace: imp.namespace };
   }
-  if (imp.types.length === 1) {
+  if (imp.types.length === 1 && !imp.aliases?.length) {
     return imp.uri
       ? { $class: `${META}.ImportTypeFrom`, namespace: imp.namespace, name: imp.types[0], uri: imp.uri }
       : { $class: `${META}.ImportType`, namespace: imp.namespace, name: imp.types[0] };
   }
-  return { $class: `${META}.ImportTypes`, namespace: imp.namespace, types: imp.types, uri: imp.uri };
+  return { $class: `${META}.ImportTypes`, namespace: imp.namespace, types: imp.types, aliasedTypes: imp.aliases, uri: imp.uri };
 }
 
 function declarationToAst(decl: Declaration): any {
@@ -47,8 +49,13 @@ function declarationToAst(decl: Declaration): any {
     const result: any = {
       $class: `${META}.MapDeclaration`,
       name: decl.name,
-      key: mapTypeToAst(keyType, 'Key'),
-      value: mapTypeToAst(valueType, 'Value'),
+      key: { ...mapTypeToAst(keyType, 'Key'), ...decoratorsToAst(decl.mapDeclaration?.keyDecorators) },
+      value: {
+        ...(decl.mapDeclaration?.isRelationship
+          ? { $class: `${META}.RelationshipMapValueType`, type: { name: valueType } }
+          : mapTypeToAst(valueType, 'Value')),
+        ...decoratorsToAst(decl.mapDeclaration?.valueDecorators),
+      },
     };
     if (decorators.length) result.decorators = decorators;
     return result;
@@ -58,7 +65,11 @@ function declarationToAst(decl: Declaration): any {
     const result: any = {
       $class: `${META}.EnumDeclaration`,
       name: decl.name,
-      properties: decl.enumValues.map((v) => ({ $class: `${META}.EnumProperty`, name: v })),
+      properties: decl.enumValues.map((v) => ({
+        $class: `${META}.EnumProperty`,
+        name: v,
+        ...decoratorsToAst(decl.enumValueDecorators?.get(v)),
+      })),
     };
     if (decorators.length) result.decorators = decorators;
     return result;
@@ -112,6 +123,18 @@ function typeIdentifierToAst(prop: Property): any {
 }
 
 function propertyToAst(prop: Property): any {
+  const result = { ...propertyTypeToAst(prop), ...decoratorsToAst(prop.decorators) };
+  // A size only applies to arrays, so it goes when the property stops being one.
+  const size = prop.isArray && prop.validators?.size?.match(/^\[([^,]*),([^\]]*)\]$/);
+  if (size) {
+    result.sizeValidator = {};
+    if (size[1].trim()) result.sizeValidator.minSize = Number(size[1].trim());
+    if (size[2].trim()) result.sizeValidator.maxSize = Number(size[2].trim());
+  }
+  return result;
+}
+
+function propertyTypeToAst(prop: Property): any {
   if (prop.isRelationship) {
     return {
       $class: `${META}.RelationshipProperty`,
@@ -198,6 +221,11 @@ function mapTypeToAst(typeName: string, kind: 'Key' | 'Value'): any {
   return { $class, type: { name: typeName } };
 }
 
+/** The `decorators` of an AST node, or nothing when there are none. */
+function decoratorsToAst(decorators: Decorator[] | undefined): { decorators?: any[] } {
+  return decorators?.length ? { decorators: decorators.map(decoratorToAst) } : {};
+}
+
 function decoratorToAst(dec: Decorator): any {
   const result: any = { name: dec.name };
   if (dec.args.length > 0) {
@@ -211,7 +239,12 @@ function decoratorToAst(dec: Decorator): any {
       if (arg === 'true' || arg === 'false') {
         return { $class: `${META}.DecoratorBoolean`, value: arg === 'true' };
       }
-      return { $class: `${META}.DecoratorTypeReference`, type: { name: arg } };
+      const isArray = arg.endsWith('[]');
+      return {
+        $class: `${META}.DecoratorTypeReference`,
+        type: { name: isArray ? arg.slice(0, -2) : arg },
+        isArray,
+      };
     });
   }
   return result;

@@ -493,6 +493,9 @@ function EnumValueForm({
     const cto = updateDecl(model, decl.name, (d) => ({
       ...d,
       enumValues: d.enumValues.map((v) => v === value ? trimmed : v),
+      enumValueDecorators: new Map(
+        [...(d.enumValueDecorators ?? [])].map(([v, decorators]) => [v === value ? trimmed : v, decorators]),
+      ),
     }));
     onModelChange(ns, cto);
   }
